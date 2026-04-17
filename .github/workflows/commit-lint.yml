@@ -1,0 +1,50 @@
+name: commit-lint
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    name: Lint commit messages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Lint each commit in the PR
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          hook="$GITHUB_WORKSPACE/.githooks/commit-msg"
+          if [[ ! -x "$hook" ]]; then
+            echo "::error::.githooks/commit-msg missing or not executable"
+            exit 1
+          fi
+
+          commits="$(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA")"
+          if [[ -z "$commits" ]]; then
+            echo "No non-merge commits to lint."
+            exit 0
+          fi
+
+          failed=0
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+
+          for sha in $commits; do
+            git log -1 --format=%B "$sha" > "$tmp"
+            subject="$(sed -n '1p' "$tmp")"
+            echo "::group::$sha  $subject"
+            if ! "$hook" "$tmp"; then
+              echo "::error::commit $sha failed commit-msg lint"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+
+          exit "$failed"
