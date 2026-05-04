@@ -189,6 +189,14 @@ def _normalize_body(lines: list[str]) -> list[str]:
 
 
 def main():
+    """Entry point for CLI use.
+
+    Parses arguments and reads a commit message either from a positional
+    argument or from a file (``--file``). Writes the normalized result to
+    stdout, or back to the file when ``--in-place`` is set (the typical
+    mode when invoked as a ``commit-msg`` git hook). Exits with status 1
+    if the input cannot be normalized.
+    """
     parser = argparse.ArgumentParser(
         description="Normalize commit messages to a standard format."
     )
