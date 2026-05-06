@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Repo-managed commit-msg hook. Delegates to scripts/normalize-commit-msg.sh.
+set -euo pipefail
+repo_root="$(git rev-parse --show-toplevel)"
+exec "$repo_root/scripts/normalize-commit-msg.sh" "$1"
