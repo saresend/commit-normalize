@@ -1,0 +1,64 @@
+#!/bin/sh
+# commit-msg — normalize the message in place, then validate the result.
+# Install with: ./scripts/install-hooks.sh
+
+set -eu
+
+MSG_FILE="$1"
+REPO_ROOT=$(git rev-parse --show-toplevel)
+NORMALIZER="$REPO_ROOT/scripts/normalize-commit-msg.sh"
+
+# Skip merge / fixup / squash messages — those have their own conventions.
+FIRST_LINE=$(awk 'NR==1 { print; exit }' "$MSG_FILE" 2>/dev/null || true)
+case "$FIRST_LINE" in
+    "Merge "*|"Revert "*|"fixup!"*|"squash!"*|"amend!"*) exit 0 ;;
+esac
+
+if [ -x "$NORMALIZER" ]; then
+    "$NORMALIZER" "$MSG_FILE"
+elif [ -f "$NORMALIZER" ]; then
+    sh "$NORMALIZER" "$MSG_FILE"
+else
+    echo "commit-msg: normalizer not found at $NORMALIZER" >&2
+    exit 1
+fi
+
+SUBJECT=$(awk 'NR==1 { print; exit }' "$MSG_FILE")
+
+ALLOWED_TYPES='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+SUBJECT_RE="^(${ALLOWED_TYPES})(\\([a-z0-9._/-]+\\))?: [a-z0-9].{0,70}$"
+
+if ! printf '%s' "$SUBJECT" | grep -Eq "$SUBJECT_RE"; then
+    cat >&2 <<EOF
+commit-msg: subject does not match the required convention.
+
+  got:      $SUBJECT
+  expected: <type>(<scope>): <subject>
+
+  - type must be one of: ${ALLOWED_TYPES}
+  - scope (optional) is lowercase letters, digits, '.', '_', '/', '-'
+  - subject must start with a lowercase letter or digit
+  - subject is at most 72 characters total (including the prefix)
+  - no trailing period
+
+See COMMIT_CONVENTION.md for examples.
+EOF
+    exit 1
+fi
+
+# Subject must not exceed 72 chars.
+SUBJECT_LEN=$(printf '%s' "$SUBJECT" | awk '{print length}')
+if [ "$SUBJECT_LEN" -gt 72 ]; then
+    echo "commit-msg: subject is $SUBJECT_LEN chars (max 72)" >&2
+    exit 1
+fi
+
+# If a body is present, require a blank line between subject and body.
+SECOND_LINE=$(awk 'NR==2 { print; exit }' "$MSG_FILE")
+THIRD_LINE=$(awk 'NR==3 { print; exit }' "$MSG_FILE")
+if [ -n "$SECOND_LINE" ] && [ -n "$THIRD_LINE" ]; then
+    echo "commit-msg: separate subject from body with a blank line" >&2
+    exit 1
+fi
+
+exit 0
