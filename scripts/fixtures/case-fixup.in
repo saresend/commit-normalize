@@ -1,0 +1,1 @@
+FIX(Auth): handle nil token
