@@ -1,0 +1,7 @@
+add coverage to parser
+
+This commit adds tests.
+The tests are extensive.
+
+Co-Authored-By: Alice <alice@example.com>
+Refs: #42
