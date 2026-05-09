@@ -1,0 +1,24 @@
+#!/bin/sh
+# commit-msg hook: defer to scripts/normalize-commit-msg.sh.
+# Enable with: git config core.hooksPath .githooks
+
+set -eu
+
+MSG_FILE="$1"
+REPO_ROOT=$(git rev-parse --show-toplevel)
+NORMALIZER="$REPO_ROOT/scripts/normalize-commit-msg.sh"
+
+# Skip auto-generated messages with their own conventions.
+FIRST_LINE=$(awk 'NR==1 { print; exit }' "$MSG_FILE" 2>/dev/null || true)
+case "$FIRST_LINE" in
+    "Merge "*|"Revert "*|"fixup!"*|"squash!"*|"amend!"*) exit 0 ;;
+esac
+
+if [ -x "$NORMALIZER" ]; then
+    exec "$NORMALIZER" "$MSG_FILE"
+elif [ -f "$NORMALIZER" ]; then
+    exec sh "$NORMALIZER" "$MSG_FILE"
+else
+    echo "commit-msg: normalizer not found at $NORMALIZER" >&2
+    exit 1
+fi
