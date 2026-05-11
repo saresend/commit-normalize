@@ -1,0 +1,6 @@
+#!/bin/sh
+# Git commit-msg hook: delegate to the in-repo normalizer.
+#
+# Activate this hook (per clone) with:
+#   git config core.hooksPath .githooks
+exec "$(git rev-parse --show-toplevel)/scripts/normalize-commit-msg.sh" "$1"
