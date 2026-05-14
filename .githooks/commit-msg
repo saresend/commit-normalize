@@ -1,0 +1,33 @@
+#!/bin/sh
+# commit-msg hook: delegates to scripts/normalize-commit-msg.sh.
+# Enable with: git config core.hooksPath .githooks
+
+set -eu
+
+REPO_ROOT=$(git rev-parse --show-toplevel)
+NORMALIZER="$REPO_ROOT/scripts/normalize-commit-msg.sh"
+
+if [ ! -x "$NORMALIZER" ]; then
+	echo "commit-msg hook: $NORMALIZER not found or not executable" >&2
+	echo "Run: chmod +x $NORMALIZER" >&2
+	exit 1
+fi
+
+if ! "$NORMALIZER" "$1"; then
+	cat >&2 <<'EOF'
+
+Commit aborted.
+
+Expected format:
+  <type>(<optional-scope>): <subject>
+
+  <optional body, wrapped at 72 cols>
+
+  <optional footers, e.g. Refs: #123, Co-Authored-By: ...>
+
+Allowed types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.
+
+See docs/commit-style.md for examples.
+EOF
+	exit 1
+fi
