@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Validates commit messages against the Conventional Commits format used by
+# this repo. See docs/COMMITS.md for the full spec.
+#
+# Rules enforced:
+#   * Subject matches: type(scope)?!?: subject
+#     types: feat fix docs style refactor perf test build ci chore revert
+#   * Subject line is <= 72 characters
+#   * If a body is present, it is separated from the subject by exactly one
+#     blank line
+#   * Body lines are <= 72 characters (URLs and "Key: value" trailer lines
+#     are exempt)
+#
+# Exits 0 on success, 1 with a human-readable message on failure.
+
+set -eu
+
+msg_file=$1
+subject_re='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9._/-]+\))?!?: .{1,}$'
+
+# Read the file, strip comment lines (git adds these for the editor) and
+# trim trailing whitespace from each line. Stays compatible with bash 3.2.
+lines=()
+while IFS= read -r raw || [ -n "$raw" ]; do
+  case $raw in
+    \#*) continue ;;
+  esac
+  trimmed=${raw%"${raw##*[![:space:]]}"}
+  lines+=("$trimmed")
+done < "$msg_file"
+
+# Drop trailing blank lines so the "subject + blank + body" check is meaningful.
+while [ "${#lines[@]}" -gt 0 ]; do
+  last_idx=$((${#lines[@]} - 1))
+  if [ -z "${lines[$last_idx]}" ]; then
+    unset "lines[$last_idx]"
+  else
+    break
+  fi
+done
+
+if [ "${#lines[@]}" -eq 0 ]; then
+  echo "commit-msg: empty commit message" >&2
+  exit 1
+fi
+
+subject=${lines[0]}
+
+if ! [[ $subject =~ $subject_re ]]; then
+  cat >&2 <<EOF
+commit-msg: subject does not match the required format.
+
+  got:      $subject
+  expected: <type>(<scope>)?!?: <subject>
+  types:    feat fix docs style refactor perf test build ci chore revert
+
+See docs/COMMITS.md for examples.
+EOF
+  exit 1
+fi
+
+if [ "${#subject}" -gt 72 ]; then
+  echo "commit-msg: subject is ${#subject} chars, max 72" >&2
+  exit 1
+fi
+
+# If there's a body, line 2 must be blank.
+if [ "${#lines[@]}" -ge 2 ] && [ -n "${lines[1]}" ]; then
+  echo "commit-msg: subject and body must be separated by a blank line" >&2
+  exit 1
+fi
+
+# Validate body line lengths. Exempt URLs and trailer-style key/value lines
+# (e.g. "Co-Authored-By: long-name <long-email>") because wrapping them is
+# both ugly and breaks tooling that parses them.
+i=0
+for line in "${lines[@]}"; do
+  if [ "$i" -lt 2 ]; then
+    i=$((i + 1))
+    continue
+  fi
+  if [ -n "$line" ]; then
+    if ! [[ $line =~ ^[A-Za-z-]+:[[:space:]] ]] && ! [[ $line =~ https?:// ]]; then
+      if [ "${#line}" -gt 72 ]; then
+        echo "commit-msg: body line $((i + 1)) is ${#line} chars, max 72" >&2
+        echo "  $line" >&2
+        exit 1
+      fi
+    fi
+  fi
+  i=$((i + 1))
+done
+
+exit 0

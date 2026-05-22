@@ -1,0 +1,44 @@
+name: commit-lint
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+jobs:
+  lint-commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Validate commit subjects
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          subject_re='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9._/-]+\))?!?: .{1,}$'
+          fail=0
+          # %H = full sha, %s = subject. Newline-separated.
+          while IFS= read -r line; do
+            sha=${line%% *}
+            subject=${line#* }
+            if ! [[ $subject =~ $subject_re ]]; then
+              echo "::error::$sha: subject does not match Conventional Commits format"
+              echo "  got: $subject"
+              fail=1
+            elif [ "${#subject}" -gt 72 ]; then
+              echo "::error::$sha: subject is ${#subject} chars, max 72"
+              echo "  got: $subject"
+              fail=1
+            fi
+          done < <(git log --format='%H %s' "$BASE_SHA..$HEAD_SHA")
+
+          if [ "$fail" -ne 0 ]; then
+            echo
+            echo "See docs/COMMITS.md for the format spec."
+            exit 1
+          fi
+          echo "All commit subjects look good."
