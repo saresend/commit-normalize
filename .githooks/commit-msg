@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# commit-msg hook: normalize, then validate the commit message.
+# Enable: git config core.hooksPath .githooks
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+msg_file="$1"
+
+"$repo_root/scripts/normalize-commit-msg.sh" "$msg_file"
+"$repo_root/scripts/validate-commit-msg.sh"  "$msg_file"
