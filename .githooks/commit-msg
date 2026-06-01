@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# commit-msg hook wrapper.
+#
+# Enable for this repo with:
+#   git config core.hooksPath .githooks
+#
+# Delegates to scripts/normalize-commit-msg.sh so the normalization
+# logic stays in one place and is unit-testable on its own.
+
+set -e
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+exec "$REPO_ROOT/scripts/normalize-commit-msg.sh" "$1"
