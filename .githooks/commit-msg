@@ -1,0 +1,12 @@
+#!/bin/sh
+# commit-msg hook — normalize the commit message in place.
+#
+# Enable for this repo with:
+#     git config core.hooksPath .githooks
+#
+# See docs/commit-style.md for the rules this enforces.
+
+set -eu
+
+REPO_ROOT=$(git rev-parse --show-toplevel)
+exec "$REPO_ROOT/scripts/normalize-commit-msg.sh" "$1"
