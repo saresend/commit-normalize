@@ -1,0 +1,6 @@
+refactor: Extract retry policy
+
+The retry policy was duplicated across three call sites with slightly
+different jitter parameters in each location. This change extracts a
+single RetryPolicy struct and shared backoff helper, removing the
+duplication and making it easier to tune behavior in one place.

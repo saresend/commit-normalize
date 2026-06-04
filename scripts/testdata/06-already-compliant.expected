@@ -1,0 +1,4 @@
+docs: Add commit style guide
+
+Document the standardized format, type prefixes, and the opt-in hook
+setup so contributors know how to enable normalization locally.

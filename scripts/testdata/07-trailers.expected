@@ -1,0 +1,10 @@
+feat: Add commit message normalizer
+
+Adds scripts/normalize-commit-msg.sh and a thin .githooks/commit-msg
+wrapper that delegates to it. Opt-in via core.hooksPath so the hook
+never surprises contributors who have not asked for it.
+
+Co-Authored-By: Jane Doe <jane@example.com>
+Signed-off-by: Sam Resendez <sresendez@nocapinc.com>
+Nightshift-Task: commit-normalize
+Nightshift-Ref: https://github.com/marcus/nightshift

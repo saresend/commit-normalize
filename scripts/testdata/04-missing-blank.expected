@@ -1,0 +1,4 @@
+fix: Handle nil pointer in retry loop
+
+The retry helper dereferenced response before checking the error from
+the HTTP call. Reordered so we bail out early on transport errors.
