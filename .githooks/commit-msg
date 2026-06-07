@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Git commit-msg hook: hand the message off to the normalizer.
+set -eu
+
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$HOOK_DIR/.." && pwd)"
+
+exec "$REPO_ROOT/scripts/normalize-commit-msg.sh" "$1"
