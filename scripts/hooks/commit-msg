@@ -1,0 +1,103 @@
+#!/bin/sh
+# commit-msg hook: enforce Conventional Commits header format.
+#
+# Usage: invoked automatically by git with the commit message file as $1.
+# Manual: scripts/hooks/commit-msg <path-to-commit-msg-file>
+#
+# Rules:
+#   * Header matches: <type>(<scope>)?!?: <subject>
+#     where <type> is one of feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert
+#     and the whole header is 1..72 chars.
+#   * If a body is present, it must be separated from the header by a blank line.
+#
+# Auto-generated messages (merge, fixup!, squash!, revert "...") are skipped.
+
+set -eu
+
+if [ "$#" -ne 1 ]; then
+  echo "commit-msg: expected a commit message file path" >&2
+  exit 2
+fi
+
+MSG_FILE="$1"
+if [ ! -f "$MSG_FILE" ]; then
+  echo "commit-msg: file not found: $MSG_FILE" >&2
+  exit 2
+fi
+
+# Strip comment lines (git's "# ..." padding); keep everything else verbatim.
+CLEAN="$(grep -v '^#' "$MSG_FILE" || true)"
+
+# Extract the first non-empty line as the header.
+HEADER="$(printf '%s\n' "$CLEAN" | awk 'NF { print; exit }')"
+
+if [ -z "$HEADER" ]; then
+  echo "commit-msg: commit message is empty" >&2
+  exit 1
+fi
+
+# Skip auto-generated messages.
+case "$HEADER" in
+  "Merge "*|"Merge branch "*|"Merge remote-tracking branch "*|"Merge tag "*|"Merge pull request "*) exit 0 ;;
+  "fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+  "Revert \""*) exit 0 ;;
+esac
+
+HEADER_REGEX='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: .{1,}$'
+
+print_help() {
+  cat >&2 <<'HELP'
+
+Commit message rejected. Expected format (Conventional Commits):
+
+  <type>(<optional scope>)<optional !>: <subject>
+
+  <optional body, separated from header by a blank line>
+
+  <optional footer trailers>
+
+Where <type> is one of:
+  feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
+
+Examples:
+  feat(parser): add support for trailing commas
+  fix: handle empty input
+  docs(readme): document the install-hooks script
+  refactor(api)!: drop deprecated /v1 endpoints
+
+Full rules: docs/COMMIT_CONVENTIONS.md
+HELP
+}
+
+# 1. Header matches the regex.
+if ! printf '%s' "$HEADER" | grep -Eq "$HEADER_REGEX"; then
+  echo "commit-msg: header does not match Conventional Commits format" >&2
+  echo "  Got: $HEADER" >&2
+  print_help
+  exit 1
+fi
+
+# 2. Header length <= 72.
+HEADER_LEN=$(printf '%s' "$HEADER" | wc -c | tr -d ' ')
+if [ "$HEADER_LEN" -gt 72 ]; then
+  echo "commit-msg: header is $HEADER_LEN chars; limit is 72." >&2
+  echo "  Got: $HEADER" >&2
+  print_help
+  exit 1
+fi
+
+# 3. Subject must not end with a period.
+SUBJECT="${HEADER#*: }"
+case "$SUBJECT" in
+  *.) echo "commit-msg: subject must not end with a period." >&2; echo "  Got: $HEADER" >&2; print_help; exit 1 ;;
+esac
+
+# 4. If a body is present, line 2 (of the cleaned message) must be blank.
+LINE2="$(printf '%s\n' "$CLEAN" | sed -n '2p')"
+if [ -n "$LINE2" ]; then
+  echo "commit-msg: body must be separated from the header by a blank line." >&2
+  print_help
+  exit 1
+fi
+
+exit 0
